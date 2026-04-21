@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAT'S CRADLE // NEURAL STRINGS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000814;
+    overflow: hidden;
+    font-family: 'Share Tech Mono', monospace;
+    color: #00ffff;
+  }
+
+  #container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  #video {
+    position: absolute;
+    width: 1px; height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #mainCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+
+  #scanlines {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    animation: scanMove 8s linear infinite;
+    z-index: 10;
+  }
+
+  @keyframes scanMove {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 100px; }
+  }
+
+  .hud-corner {
+    position: absolute;
+    z-index: 20;
+    font-size: 10px;
+    letter-spacing: 2px;
+    opacity: 0.6;
+    text-transform: uppercase;
+  }
+  #hud-tl { top: 20px; left: 20px; }
+  #hud-tr { top: 20px; right: 20px; text-align: right; }
+  #hud-bl { bottom: 20px; left: 20px; }
+  #hud-br { bottom: 20px; right: 20px; text-align: right; }
+
+  .hud-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #00ffff;
+    text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff;
+  }
+
+  .hud-line { color: #00ffff88; margin-top: 4px; }
+
+  #status-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #ff0066;
+    margin-right: 6px;
+    animation: blink 1s infinite;
+    vertical-align: middle;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  #hands-count { color: #ffff00; }
+  #touch-count { color: #ff00ff; }
+
+  #loader {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: #000814;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: opacity 0.8s ease;
+  }
+
+  #loader h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(24px, 5vw, 48px);
+    font-weight: 900;
+    letter-spacing: 8px;
+    color: #00ffff;
+    text-shadow: 0 0 30px #00ffff, 0 0 60px #00ffff80;
+    margin-bottom: 8px;
+  }
+
+  #loader .subtitle {
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: #00ffff66;
+    margin-bottom: 40px;
+  }
+
+  .loader-bar-wrap {
+    width: 300px;
+    height: 2px;
+    background: #00ffff22;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .loader-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #00ffff, #ff00ff);
+    animation: loadBar 2s ease forwards;
+    box-shadow: 0 0 10px #00ffff;
+  }
+
+  @keyframes loadBar { from{width:0} to{width:100%} }
+
+  #loader-msg {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: #00ffff44;
+    margin-top: 16px;
+    animation: fadeInOut 1.5s ease infinite;
+  }
+
+  @keyframes fadeInOut { 0%,100%{opacity:0.3} 50%{opacity:1} }
+
+  #permission-btn {
+    display: none;
+    margin-top: 30px;
+    padding: 12px 32px;
+    background: transparent;
+    border: 1px solid #00ffff;
+    color: #00ffff;
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    letter-spacing: 4px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.3s;
+    box-shadow: 0 0 20px #00ffff40;
+  }
+  #permission-btn:hover {
+    background: #00ffff22;
+    box-shadow: 0 0 40px #00ffff80;
+  }
+</style>
+</head>
+<body>
+<div id="container">
+  <video id="video" autoplay muted playsinline></video>
+  <canvas id="mainCanvas"></canvas>
+  <div id="scanlines"></div>
+
+  <div class="hud-corner" id="hud-tl">
+    <div class="hud-title">CAT'S CRADLE</div>
+    <div class="hud-line">NEURAL STRING v2.0</div>
+  </div>
+  <div class="hud-corner" id="hud-tr">
+    <div><span id="status-dot"></span><span id="status-text">SCANNING</span></div>
+    <div class="hud-line">MEDIAPIPE HANDS</div>
+  </div>
+  <div class="hud-corner" id="hud-bl">
+    <div class="hud-line">HANDS: <span id="hands-count">0</span></div>
+  </div>
+  <div class="hud-corner" id="hud-br">
+    <div class="hud-line">TOUCH EVENTS: <span id="touch-count">0</span></div>
+  </div>
+
+  <div id="loader">
+    <h1>CAT'S CRADLE</h1>
+    <div class="subtitle">// NEURAL STRING INTERFACE //</div>
+    <div class="loader-bar-wrap"><div class="loader-bar"></div></div>
+    <div id="loader-msg">INITIALIZING NEURAL VISION...</div>
+    <button id="permission-btn" onclick="startCamera()">ENABLE CAMERA</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+<script>
+const FINGERTIP_IDS = [4, 8, 12, 16, 20];
+const ALL_LANDMARK_COUNT = 21;
+const TOUCH_THRESHOLD = 40;
+const BG_COLOR = 'rgba(0, 8, 20, 0.45)';
+const CYAN    = '#00ffff';
+const MAGENTA = '#ff00ff';
+const YELLOW  = '#ffff00';
+
+let canvas, ctx, video;
+let hands = null, camera = null;
+let handResults = null;
+let particles = [];
+let touchCount = 0;
+let W, H;
+let springs = Array(5).fill(null).map(() => ({ len: 0, vel: 0 }));
+
+window.addEventListener('load', () => {
+  canvas = document.getElementById('mainCanvas');
+  ctx = canvas.getContext('2d');
+  video = document.getElementById('video');
+  resize();
+  window.addEventListener('resize', resize);
+  setTimeout(() => {
+    document.getElementById('loader-msg').textContent = 'REQUESTING CAMERA ACCESS...';
+    document.getElementById('permission-btn').style.display = 'inline-block';
+    startCamera();
+  }, 2200);
+});
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+
+async function startCamera() {
+  document.getElementById('permission-btn').style.display = 'none';
+  document.getElementById('loader-msg').textContent = 'CONNECTING TO CAMERA...';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width:1280, height:720, facingMode:'user' }, audio:false });
+    video.srcObject = stream;
+    video.onloadedmetadata = () => { video.play(); initMediaPipe(); };
+  } catch(e) {
+    document.getElementById('loader-msg').textContent = 'CAMERA ACCESS DENIED — RETRY';
+    document.getElementById('permission-btn').style.display = 'inline-block';
+    document.getElementById('permission-btn').textContent = 'RETRY';
+  }
+}
+
+function initMediaPipe() {
+  document.getElementById('loader-msg').textContent = 'LOADING NEURAL MODEL...';
+  hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+  hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.6 });
+  hands.onResults(onResults);
+  camera = new Camera(video, { onFrame: async () => { await hands.send({ image: video }); }, width: 1280, height: 720 });
+  camera.start();
+  setTimeout(() => {
+    const loader = document.getElementById('loader');
+    loader.style.opacity = '0';
+    setTimeout(() => loader.style.display = 'none', 800);
+    document.getElementById('status-text').textContent = 'LIVE';
+    document.getElementById('status-dot').style.background = '#00ff88';
+  }, 2000);
+  requestAnimationFrame(draw);
+}
+
+function onResults(results) {
+  handResults = results;
+  document.getElementById('hands-count').textContent = results.multiHandLandmarks ? results.multiHandLandmarks.length : 0;
+}
+
+function lm(hand, idx) {
+  return { x: (1 - hand[idx].x) * W, y: hand[idx].y * H };
+}
+
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function lerpColor(c1, c2, t) {
+  const r1=parseInt(c1.slice(1,3),16), g1=parseInt(c1.slice(3,5),16), b1=parseInt(c1.slice(5,7),16);
+  const r2=parseInt(c2.slice(1,3),16), g2=parseInt(c2.slice(3,5),16), b2=parseInt(c2.slice(5,7),16);
+  const r=Math.round(r1+(r2-r1)*t).toString(16).padStart(2,'0');
+  const g=Math.round(g1+(g2-g1)*t).toString(16).padStart(2,'0');
+  const b=Math.round(b1+(b2-b1)*t).toString(16).padStart(2,'0');
+  return `#${r}${g}${b}`;
+}
+
+function spawnExplosion(x, y, color) {
+  for (let i = 0; i < 28; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1.5 + Math.random() * 5;
+    particles.push({ x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, life: 1.0, decay: 0.025+Math.random()*0.03, size: 1.5+Math.random()*3, color, trail: [] });
+  }
+}
+
+function updateParticles() {
+  particles = particles.filter(p => p.life > 0);
+  for (const p of particles) {
+    p.trail.push({ x: p.x, y: p.y });
+    if (p.trail.length > 6) p.trail.shift();
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.08; p.vx *= 0.97;
+    p.life -= p.decay;
+  }
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    for (let i = 0; i < p.trail.length - 1; i++) {
+      const ta = (i / p.trail.length) * p.life;
+      ctx.beginPath();
+      ctx.moveTo(p.trail[i].x, p.trail[i].y);
+      ctx.lineTo(p.trail[i+1].x, p.trail[i+1].y);
+      ctx.strokeStyle = p.color; ctx.globalAlpha = ta * 0.6;
+      ctx.lineWidth = p.size * 0.5; ctx.shadowColor = p.color; ctx.shadowBlur = 8; ctx.stroke();
+    }
+    ctx.globalAlpha = p.life;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI*2);
+    ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 16; ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+}
+
+function drawLandmarkDot(x, y, color, isTip=false) {
+  const r = isTip ? 7 : 4;
+  ctx.beginPath(); ctx.arc(x, y, r*2.5, 0, Math.PI*2); ctx.fillStyle = color+'30'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r*1.6, 0, Math.PI*2); ctx.fillStyle = color+'60'; ctx.shadowColor = color; ctx.shadowBlur = 18; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fillStyle = '#ffffff'; ctx.shadowColor = color; ctx.shadowBlur = 25; ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+const CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+
+function drawHandSkeleton(hand, color) {
+  ctx.lineWidth = 1.2; ctx.strokeStyle = color+'55'; ctx.shadowColor = color; ctx.shadowBlur = 6;
+  for (const [a,b] of CONNECTIONS) {
+    const pa=lm(hand,a), pb=lm(hand,b);
+    ctx.beginPath(); ctx.moveTo(pa.x,pa.y); ctx.lineTo(pb.x,pb.y); ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  for (let i=0; i<ALL_LANDMARK_COUNT; i++) {
+    const p=lm(hand,i), isTip=FINGERTIP_IDS.includes(i);
+    drawLandmarkDot(p.x, p.y, isTip?YELLOW:color, isTip);
+  }
+}
+
+let touchCooldowns = [0,0,0,0,0];
+
+function drawStrings(leftHand, rightHand) {
+  const maxDist = Math.hypot(W,H)*0.6;
+  for (let i=0; i<FINGERTIP_IDS.length; i++) {
+    const lp=lm(leftHand,FINGERTIP_IDS[i]), rp=lm(rightHand,FINGERTIP_IDS[i]);
+    const d=dist(lp,rp), t=Math.min(d/maxDist,1);
+    const sp=springs[i];
+    sp.vel=(sp.vel+(d-sp.len)*0.15)*0.75; sp.len+=sp.vel;
+    let lineColor = t<0.5 ? lerpColor(CYAN,MAGENTA,t*2) : lerpColor(MAGENTA,YELLOW,(t-0.5)*2);
+    const thickness=Math.max(0.8,3.5-t*2.5);
+    const mx=(lp.x+rp.x)/2, my=(lp.y+rp.y)/2+Math.min(sp.len*0.08,60);
+    const passes=[{blur:28,alpha:0.25,w:thickness*6},{blur:14,alpha:0.45,w:thickness*3},{blur:6,alpha:0.75,w:thickness*1.5},{blur:0,alpha:1.0,w:thickness}];
+    for (const pass of passes) {
+      const grad=ctx.createLinearGradient(lp.x,lp.y,rp.x,rp.y);
+      grad.addColorStop(0,   CYAN   +Math.round(pass.alpha*255).toString(16).padStart(2,'0'));
+      grad.addColorStop(0.5, lineColor+Math.round(pass.alpha*255).toString(16).padStart(2,'0'));
+      grad.addColorStop(1,   MAGENTA+Math.round(pass.alpha*255).toString(16).padStart(2,'0'));
+      ctx.beginPath(); ctx.moveTo(lp.x,lp.y); ctx.quadraticCurveTo(mx,my,rp.x,rp.y);
+      ctx.strokeStyle=grad; ctx.lineWidth=pass.w; ctx.shadowColor=lineColor; ctx.shadowBlur=pass.blur; ctx.lineCap='round'; ctx.stroke();
+    }
+    ctx.shadowBlur=0;
+    if (d<TOUCH_THRESHOLD && touchCooldowns[i]<=0) {
+      spawnExplosion((lp.x+rp.x)/2,(lp.y+rp.y)/2,lineColor);
+      spawnExplosion(lp.x,lp.y,CYAN); spawnExplosion(rp.x,rp.y,MAGENTA);
+      touchCount++; document.getElementById('touch-count').textContent=touchCount;
+      touchCooldowns[i]=40;
+    }
+    if (touchCooldowns[i]>0) touchCooldowns[i]--;
+  }
+}
+
+function drawVideoSilhouette() {
+  if (!video.videoWidth) return;
+  ctx.save(); ctx.translate(W,0); ctx.scale(-1,1);
+  ctx.globalAlpha=0.18; ctx.filter='saturate(0) brightness(0.4)';
+  const scale=Math.max(W/video.videoWidth,H/video.videoHeight);
+  const dw=video.videoWidth*scale, dh=video.videoHeight*scale;
+  ctx.drawImage(video,-(W-dw)/2,(H-dh)/2,dw,dh);
+  ctx.filter='none'; ctx.restore(); ctx.globalAlpha=1;
+}
+
+let gridOffset=0;
+function drawGrid() {
+  gridOffset=(gridOffset+0.3)%40;
+  ctx.strokeStyle='rgba(0,255,255,0.04)'; ctx.lineWidth=0.5;
+  for (let x=-40+(gridOffset*0.5%40); x<W+40; x+=40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y=-40+gridOffset; y<H+40; y+=40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+}
+
+let lastTime=0;
+function draw(ts) {
+  lastTime=ts;
+  ctx.fillStyle=BG_COLOR; ctx.fillRect(0,0,W,H);
+  drawGrid(); drawVideoSilhouette(); updateParticles(); drawParticles();
+  if (handResults?.multiHandLandmarks?.length>0) {
+    const lms=handResults.multiHandLandmarks, hnd=handResults.multiHandedness;
+    let leftHand=null, rightHand=null;
+    for (let i=0; i<lms.length; i++) {
+      if (hnd[i]?.label==='Right') leftHand=lms[i];
+      if (hnd[i]?.label==='Left')  rightHand=lms[i];
+    }
+    if (lms.length===1) { if (hnd[0]?.label==='Right') leftHand=lms[0]; else rightHand=lms[0]; }
+    if (leftHand)  drawHandSkeleton(leftHand,  CYAN);
+    if (rightHand) drawHandSkeleton(rightHand, MAGENTA);
+    if (leftHand && rightHand) drawStrings(leftHand, rightHand);
+  }
+  requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
